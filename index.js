@@ -4,15 +4,15 @@ import { Telegraf, Markup } from "telegraf";
 import { createBotLaunchOptions } from "./runtime.js";
 
 const {
-  BOT_TOKEN,
+  TELEGRAM_BOT_TOKEN,
   MINI_APP_URL,
   SUPPORT_USERNAME,
   PLAYER_SERVICE_URL = "http://player-service:3001",
   INTERNAL_API_KEY,
 } = process.env;
 
-if (!BOT_TOKEN) {
-  throw new Error("BOT_TOKEN is required to start the Telegram bot.");
+if (!TELEGRAM_BOT_TOKEN) {
+  throw new Error("TELEGRAM_BOT_TOKEN is required to start the Telegram bot.");
 }
 
 if (!MINI_APP_URL) {
@@ -35,7 +35,7 @@ if (!existsSync(welcomeImagePath)) {
   throw new Error(`Welcome image not found: ${welcomeImagePath}`);
 }
 
-const bot = new Telegraf(BOT_TOKEN);
+const bot = new Telegraf(TELEGRAM_BOT_TOKEN);
 const depositPrompts = new Map();
 const MAX_TEST_DEPOSIT = 10000;
 const DEPOSIT_PROMPT_TTL_MS = 10 * 60 * 1000;
