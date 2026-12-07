@@ -26,7 +26,7 @@ Do not run a polling copy of the same bot token alongside the webhook deployment
 
 ## Run with Docker Compose
 
-The bot is part of the default Compose stack and starts after the player service is healthy. Configure `TELEGRAM_BOT_TOKEN`, `MINI_APP_URL`, and `INTERNAL_API_KEY` in the project-root `.env` first. Start the entire stack, including the bot, with:
+The bot is part of the default Compose stack and starts after the player service is healthy. Configure `BOT_TOKEN`, `MINI_APP_URL`, and `INTERNAL_API_KEY` in the project-root `.env` first. Start the entire stack, including the bot, with:
 
 ```bash
 docker compose up --build
