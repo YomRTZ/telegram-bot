@@ -20,7 +20,7 @@ For local development, set `NODE_ENV=development` and `ENABLE_TEST_DEPOSITS=true
 
 ## Render Webhook
 
-The Render Blueprint runs this bot as a web service in webhook mode. It uses Render's `RENDER_EXTERNAL_URL` as the public HTTPS origin and `PORT` as the listener port. Set `TELEGRAM_WEBHOOK_SECRET` to a strong shared secret; the Blueprint generates one. Telegram requests are accepted only on the bot's webhook path and with its secret-token header. `GET /health` is used by Render's health check.
+The Render Blueprint runs this bot as a web service in webhook mode. It uses Render's `RENDER_EXTERNAL_URL` as the public HTTPS origin and `PORT` as the listener port. Set `TELEGRAM_WEBHOOK_SECRET` to a strong shared secret; the Blueprint generates one. The bot deterministically hashes generated values that contain characters Telegram does not allow in its webhook secret header. Telegram requests are accepted only on the bot's webhook path and with its secret-token header. `GET /health` is used by Render's health check.
 
 Do not run a polling copy of the same bot token alongside the webhook deployment. All replicas of this web service share the configured webhook URL and secret, so Telegram can deliver updates through Render without competing `getUpdates` pollers. The free Render plan may sleep while idle; use an always-on plan for production availability.
 

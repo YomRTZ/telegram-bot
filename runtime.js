@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export const TELEGRAM_WEBHOOK_PATH = "/telegram/webhook";
 
 export function createBotLaunchOptions(env = process.env) {
@@ -24,11 +26,15 @@ export function createBotLaunchOptions(env = process.env) {
     throw new Error("The Telegram webhook URL must be an HTTPS origin without a path.");
   }
 
-  const secretToken = env.TELEGRAM_WEBHOOK_SECRET;
-  if (typeof secretToken !== "string" ||
-      !/^[A-Za-z0-9_-]{1,256}$/.test(secretToken)) {
-    throw new Error("TELEGRAM_WEBHOOK_SECRET must be 1-256 characters using letters, numbers, underscores, or hyphens.");
+  const configuredSecret = env.TELEGRAM_WEBHOOK_SECRET;
+  if (typeof configuredSecret !== "string" ||
+      !configuredSecret.trim() ||
+      configuredSecret.length > 4096) {
+    throw new Error("TELEGRAM_WEBHOOK_SECRET must be set and no longer than 4096 characters.");
   }
+  const secretToken = /^[A-Za-z0-9_-]{1,256}$/.test(configuredSecret)
+    ? configuredSecret
+    : createHash("sha256").update(configuredSecret).digest("hex");
 
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {

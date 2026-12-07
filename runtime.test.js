@@ -25,6 +25,15 @@ test("uses a secured webhook on Render's public URL and assigned port", () => {
   }).webhook);
 });
 
+test("normalizes secrets with Telegram-disallowed characters deterministically", () => {
+  const env = { ...webhookEnv, TELEGRAM_WEBHOOK_SECRET: "render-generated/secret+value=" };
+  const firstToken = createBotLaunchOptions(env).webhook.secretToken;
+  const secondToken = createBotLaunchOptions(env).webhook.secretToken;
+
+  assert.match(firstToken, /^[a-f0-9]{64}$/);
+  assert.equal(firstToken, secondToken);
+});
+
 test("serves Render health checks without accepting non-webhook routes", () => {
   const { cb } = createBotLaunchOptions(webhookEnv).webhook;
   const healthResponse = {
@@ -51,14 +60,18 @@ test("serves Render health checks without accepting non-webhook routes", () => {
   assert.equal(notFoundResponse.status, 404);
 });
 
-test("fails closed when webhook configuration is incomplete or invalid", () => {
+test("fails closed when webhook configuration is incomplete", () => {
   assert.throws(
     () => createBotLaunchOptions({ TELEGRAM_BOT_MODE: "webhook" }),
     /TELEGRAM_WEBHOOK_DOMAIN or RENDER_EXTERNAL_URL is required/
   );
   assert.throws(
-    () => createBotLaunchOptions({ ...webhookEnv, TELEGRAM_WEBHOOK_SECRET: "invalid secret" }),
-    /TELEGRAM_WEBHOOK_SECRET must be/
+    () => createBotLaunchOptions({ ...webhookEnv, TELEGRAM_WEBHOOK_SECRET: " " }),
+    /TELEGRAM_WEBHOOK_SECRET must be set/
+  );
+  assert.throws(
+    () => createBotLaunchOptions({ ...webhookEnv, TELEGRAM_WEBHOOK_SECRET: "x".repeat(4097) }),
+    /TELEGRAM_WEBHOOK_SECRET must be set/
   );
   assert.throws(
     () => createBotLaunchOptions({ ...webhookEnv, PORT: "not-a-port" }),
