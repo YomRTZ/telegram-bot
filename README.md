@@ -7,7 +7,7 @@ This service uses [Telegraf](https://telegraf.js.org/) to show the welcome image
 Add these values to the project-root `.env` file. Do not commit the bot token.
 
 ```env
-BOT_TOKEN=your-telegram-bot-token
+TELEGRAM_BOT_TOKEN=your-telegram-bot-token
 MINI_APP_URL=https://your-mini-app.netlify.app
 SUPPORT_USERNAME=your_support_username
 TELEGRAM_BOT_MODE=polling
@@ -26,7 +26,7 @@ Do not run a polling copy of the same bot token alongside the webhook deployment
 
 ## Run with Docker Compose
 
-The bot is part of the default Compose stack and starts after the player service is healthy. Configure `BOT_TOKEN`, `MINI_APP_URL`, and `INTERNAL_API_KEY` in the project-root `.env` first. Start the entire stack, including the bot, with:
+The bot is part of the default Compose stack and starts after the player service is healthy. Configure `TELEGRAM_BOT_TOKEN`, `MINI_APP_URL`, and `INTERNAL_API_KEY` in the project-root `.env` first. Start the entire stack, including the bot, with:
 
 ```bash
 docker compose up --build
