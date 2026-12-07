@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 export const TELEGRAM_WEBHOOK_PATH = "/telegram/webhook";
 
@@ -27,14 +27,22 @@ export function createBotLaunchOptions(env = process.env) {
   }
 
   const configuredSecret = env.TELEGRAM_WEBHOOK_SECRET;
-  if (typeof configuredSecret !== "string" ||
-      !configuredSecret.trim() ||
-      configuredSecret.length > 4096) {
-    throw new Error("TELEGRAM_WEBHOOK_SECRET must be set and no longer than 4096 characters.");
+  let secretToken;
+  if (typeof configuredSecret === "string" && configuredSecret.trim()) {
+    if (configuredSecret.length > 4096) {
+      throw new Error("TELEGRAM_WEBHOOK_SECRET must be no longer than 4096 characters.");
+    }
+    secretToken = /^[A-Za-z0-9_-]{1,256}$/.test(configuredSecret)
+      ? configuredSecret
+      : createHash("sha256").update(configuredSecret).digest("hex");
+  } else {
+    if (typeof env.TELEGRAM_BOT_TOKEN !== "string" || !env.TELEGRAM_BOT_TOKEN) {
+      throw new Error("TELEGRAM_BOT_TOKEN is required to derive the webhook secret when TELEGRAM_WEBHOOK_SECRET is unset.");
+    }
+    secretToken = createHmac("sha256", env.TELEGRAM_BOT_TOKEN)
+      .update("sure-bingo:telegram-webhook-secret:v1")
+      .digest("hex");
   }
-  const secretToken = /^[A-Za-z0-9_-]{1,256}$/.test(configuredSecret)
-    ? configuredSecret
-    : createHash("sha256").update(configuredSecret).digest("hex");
 
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
