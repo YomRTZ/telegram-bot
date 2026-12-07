@@ -1,0 +1,260 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { Telegraf, Markup } from "telegraf";
+
+const {
+  BOT_TOKEN,
+  MINI_APP_URL,
+  SUPPORT_USERNAME,
+  PLAYER_SERVICE_URL = "http://player-service:3001",
+  INTERNAL_API_KEY,
+} = process.env;
+
+if (!BOT_TOKEN) {
+  throw new Error("BOT_TOKEN is required to start the Telegram bot.");
+}
+
+if (!MINI_APP_URL) {
+  throw new Error("MINI_APP_URL is required to start the Telegram bot.");
+}
+
+if (!INTERNAL_API_KEY) {
+  throw new Error("INTERNAL_API_KEY is required for Telegram bot account operations.");
+}
+
+const miniAppUrl = new URL(MINI_APP_URL);
+if (miniAppUrl.protocol !== "https:") {
+  throw new Error("MINI_APP_URL must use HTTPS for Telegram Mini Apps.");
+}
+
+const welcomeImagePath = process.env.WELCOME_IMAGE_PATH
+  || path.resolve(process.cwd(), "assets/sure-bingo-logo.png");
+
+if (!existsSync(welcomeImagePath)) {
+  throw new Error(`Welcome image not found: ${welcomeImagePath}`);
+}
+
+const bot = new Telegraf(BOT_TOKEN);
+const depositPrompts = new Map();
+const MAX_TEST_DEPOSIT = 10000;
+const DEPOSIT_PROMPT_TTL_MS = 10 * 60 * 1000;
+
+function isPrivateChat(ctx) {
+  return ctx.chat?.type === "private";
+}
+
+function testDepositsEnabled() {
+  return process.env.NODE_ENV === "development" &&
+    process.env.ENABLE_TEST_DEPOSITS === "true";
+}
+
+async function playerServiceRequest(path, body) {
+  const response = await fetch(`${PLAYER_SERVICE_URL.replace(/\/+$/, "")}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Internal-Api-Key": INTERNAL_API_KEY,
+    },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error || "The player service could not complete this request.");
+  }
+  return result;
+}
+
+bot.start(async (ctx) => {
+  if (ctx.from?.id) depositPrompts.delete(ctx.from.id);
+  const keyboard = Markup.inlineKeyboard([
+    [Markup.button.webApp("🎮 Play Bingo", miniAppUrl.toString())],
+    [
+      Markup.button.callback("Register", "register"),
+      Markup.button.callback("Deposit", "deposit"),
+    ],
+    [
+      Markup.button.callback("Check Balance", "balance"),
+      Markup.button.callback("Contact Support", "support"),
+    ],
+    [
+      Markup.button.callback("Instructions", "instructions"),
+      Markup.button.callback("Invite", "invite"),
+    ],
+  ]);
+
+  await ctx.replyWithPhoto(
+    { source: welcomeImagePath },
+    {
+      caption: "<b>BINGO</b>\nWelcome to Var Bingo! Choose an option below.",
+      parse_mode: "HTML",
+      ...keyboard,
+    }
+  );
+});
+
+bot.action("register", async (ctx) => {
+  await ctx.answerCbQuery();
+  if (!isPrivateChat(ctx)) {
+    await ctx.reply("Please register in a private chat with this bot to keep your phone number private.");
+    return;
+  }
+  await ctx.reply(
+    "Verify your account by sharing your own Telegram phone contact. Your phone number will only be linked to your Telegram account.",
+    Markup.keyboard([
+      [Markup.button.contactRequest("Share my phone number")],
+    ]).oneTime().resize()
+  );
+});
+
+bot.on("contact", async (ctx) => {
+  if (!isPrivateChat(ctx)) {
+    await ctx.reply("For your privacy, share your contact only in a private chat with this bot.");
+    return;
+  }
+
+  const contact = ctx.message.contact;
+  if (!ctx.from || contact.user_id !== ctx.from.id) {
+    await ctx.reply(
+      "Please use the button to share your own Telegram phone number. Another person's contact cannot be registered.",
+      Markup.removeKeyboard()
+    );
+    return;
+  }
+
+  try {
+    await playerServiceRequest("/internal/players/register-contact", {
+      telegramId: String(ctx.from.id),
+      username: ctx.from.username || null,
+      firstName: ctx.from.first_name || "Player",
+      phoneNumber: contact.phone_number,
+    });
+    await ctx.reply(
+      "Registration complete. Your Telegram account and shared phone number are verified.",
+      Markup.removeKeyboard()
+    );
+  } catch (error) {
+    console.error("Telegram contact registration failed:", error.message);
+    await ctx.reply(
+      error.message,
+      Markup.removeKeyboard()
+    );
+  }
+});
+
+bot.action("deposit", async (ctx) => {
+  await ctx.answerCbQuery();
+  if (!isPrivateChat(ctx)) {
+    await ctx.reply("Please use deposit in a private chat with this bot.");
+    return;
+  }
+  if (!testDepositsEnabled()) {
+    await ctx.reply("Deposits are not enabled. No real-money payment provider is connected.");
+    return;
+  }
+
+  depositPrompts.set(ctx.from.id, Date.now() + DEPOSIT_PROMPT_TTL_MS);
+  await ctx.reply(
+    `Test mode only: enter a whole-number demo amount from 1 to ${MAX_TEST_DEPOSIT} Birr.\nThis does not move or represent real money. Register and verify your phone first. Send /cancel to stop.`
+  );
+});
+
+bot.command("cancel", async (ctx) => {
+  if (ctx.from?.id) depositPrompts.delete(ctx.from.id);
+  await ctx.reply("Test deposit cancelled.");
+});
+
+bot.on("text", async (ctx) => {
+  if (!isPrivateChat(ctx) || ctx.message.text.startsWith("/")) return;
+  const expiresAt = depositPrompts.get(ctx.from.id);
+  if (!expiresAt) return;
+  if (Date.now() > expiresAt) {
+    depositPrompts.delete(ctx.from.id);
+    await ctx.reply("The test deposit request expired. Tap Deposit to start again.");
+    return;
+  }
+
+  const amountText = ctx.message.text.trim();
+  if (!/^\d{1,5}$/.test(amountText) ||
+      Number(amountText) < 1 ||
+      Number(amountText) > MAX_TEST_DEPOSIT) {
+    await ctx.reply(`Enter a whole number from 1 to ${MAX_TEST_DEPOSIT}, or send /cancel.`);
+    return;
+  }
+
+  depositPrompts.delete(ctx.from.id);
+  try {
+    const result = await playerServiceRequest("/internal/wallet/test-deposits", {
+      telegramId: String(ctx.from.id),
+      amount: Number(amountText),
+      idempotencyKey: `test-deposit:${ctx.from.id}:${ctx.update.update_id}`,
+    });
+    await ctx.reply(
+      `Test credit successful: ${Number(amountText).toLocaleString("en-US")} demo Birr added. Your demo balance is ${Number(result.balance).toLocaleString("en-US")} Birr. This is not a real deposit.\n\nTo play, tap “Play Bingo” above, choose a stake, then select an available cartela.`
+    );
+  } catch (error) {
+    console.error("Test deposit request failed:", error.message);
+    await ctx.reply(error.message);
+  }
+});
+
+bot.action("balance", async (ctx) => {
+  await ctx.answerCbQuery();
+  if (!isPrivateChat(ctx)) {
+    await ctx.reply("Please check your balance in a private chat with this bot.");
+    return;
+  }
+  try {
+    const result = await playerServiceRequest("/internal/players/balance", {
+      telegramId: String(ctx.from.id),
+    });
+    await ctx.reply(
+      `Balance: ${result.balance} Birr${result.phoneVerified ? "\nPhone: verified" : "\nPhone: not verified"}`
+    );
+  } catch (error) {
+    await ctx.reply(error.message);
+  }
+});
+
+bot.action("instructions", async (ctx) => {
+  await ctx.answerCbQuery();
+  await ctx.reply(
+    "How to play:\n1. Use Register to share and verify your own Telegram phone contact.\n2. In development only, use Deposit to add a clearly labeled test credit.\n3. Open Play Bingo, choose a game and stake, and follow the in-app prompts.\n\nTest credits are not real money. No real payment provider is connected."
+  );
+});
+
+bot.action("support", async (ctx) => {
+  await ctx.answerCbQuery();
+  const username = SUPPORT_USERNAME?.trim().replace(/^@/, "");
+
+  if (!username) {
+    await ctx.reply("Support is not configured yet. Set SUPPORT_USERNAME in the project .env file.");
+    return;
+  }
+
+  await ctx.reply(
+    "Contact support:",
+    Markup.inlineKeyboard([
+      [Markup.button.url("Open support chat", `https://t.me/${username}`)],
+    ])
+  );
+});
+
+bot.action("invite", async (ctx) => {
+  await ctx.answerCbQuery();
+  const username = ctx.botInfo.username;
+  await ctx.reply(
+    `Invite a friend with this bot link:\nhttps://t.me/${username}\n\nReferral tracking is not connected yet.`
+  );
+});
+
+bot.catch((error) => {
+  console.error("Telegram bot update failed:", error);
+});
+
+bot.launch().catch((error) => {
+  console.error("Telegram bot failed to start:", error);
+  process.exitCode = 1;
+});
+
+process.once("SIGINT", () => bot.stop("SIGINT"));
+process.once("SIGTERM", () => bot.stop("SIGTERM"));
