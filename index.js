@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { Telegraf, Markup } from "telegraf";
+import { createBotLaunchOptions } from "./runtime.js";
 
 const {
   BOT_TOKEN,
@@ -251,7 +252,7 @@ bot.catch((error) => {
   console.error("Telegram bot update failed:", error);
 });
 
-bot.launch().catch((error) => {
+bot.launch(createBotLaunchOptions()).catch((error) => {
   console.error("Telegram bot failed to start:", error);
   process.exitCode = 1;
 });
