@@ -46,8 +46,7 @@ function isPrivateChat(ctx) {
 }
 
 function testDepositsEnabled() {
-  return process.env.NODE_ENV === "development" &&
-    process.env.ENABLE_TEST_DEPOSITS === "true";
+  return process.env.ENABLE_TEST_DEPOSITS === "true";
 }
 
 async function playerServiceRequest(path, body) {
