@@ -27,6 +27,7 @@ const miniAppUrl = new URL(MINI_APP_URL);
 if (miniAppUrl.protocol !== "https:") {
   throw new Error("MINI_APP_URL must use HTTPS for Telegram Mini Apps.");
 }
+const registrationProfileUrl = new URL("profile", miniAppUrl).toString();
 
 const welcomeImagePath = process.env.WELCOME_IMAGE_PATH
   || path.resolve(process.cwd(), "assets/sure-bingo-logo.png");
@@ -100,10 +101,16 @@ bot.action("register", async (ctx) => {
     return;
   }
   await ctx.reply(
-    "Verify your account by sharing your own Telegram phone contact. Your phone number will only be linked to your Telegram account.",
+    "Tap the button below to share your own Telegram phone number and verify your account.\n\nYou can also open the app and use its in-app contact prompt.",
     Markup.keyboard([
-      [Markup.button.contactRequest("Share my phone number")],
+      [Markup.button.contactRequest("📱 Share my phone number")],
     ]).oneTime().resize()
+  );
+  await ctx.reply(
+    "Or open the app directly:",
+    Markup.inlineKeyboard([
+      [Markup.button.webApp("Open app to share contact", registrationProfileUrl)],
+    ])
   );
 });
 
@@ -114,7 +121,9 @@ bot.on("contact", async (ctx) => {
   }
 
   const contact = ctx.message.contact;
-  if (!ctx.from || contact.user_id !== ctx.from.id) {
+  const contactUserId = contact.user_id == null ? null : String(contact.user_id);
+  const senderId = ctx.from ? String(ctx.from.id) : null;
+  if (!senderId || contactUserId !== senderId) {
     await ctx.reply(
       "Please use the button to share your own Telegram phone number. Another person's contact cannot be registered.",
       Markup.removeKeyboard()
@@ -123,14 +132,14 @@ bot.on("contact", async (ctx) => {
   }
 
   try {
-    await playerServiceRequest("/internal/players/register-contact", {
+    const result = await playerServiceRequest("/internal/players/register-contact", {
       telegramId: String(ctx.from.id),
       username: ctx.from.username || null,
       firstName: ctx.from.first_name || "Player",
       phoneNumber: contact.phone_number,
     });
     await ctx.reply(
-      "Registration complete. Your Telegram account and shared phone number are verified.",
+      `✅ Verified! Your phone number ${result.phoneNumber} is now linked to your account.`,
       Markup.removeKeyboard()
     );
   } catch (error) {
