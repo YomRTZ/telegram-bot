@@ -18,11 +18,11 @@ ENABLE_TEST_DEPOSITS=true
 The welcome image is bundled at `services/telegram-bot/assets/sure-bingo-logo.png`.
 For local development, set `NODE_ENV=development` and `ENABLE_TEST_DEPOSITS=true` to enable the bot's test-credit flow. Test credits are not payments and must remain disabled in production. The bot uses Telegram contact sharing to link a user's own phone number to their Telegram account.
 
-## Render Webhook
+## Webhook mode (optional)
 
-The Render Blueprint runs this bot as a web service in webhook mode. It uses Render's `RENDER_EXTERNAL_URL` as the public HTTPS origin and `PORT` as the listener port. Set `TELEGRAM_WEBHOOK_SECRET` to a strong shared secret; the Blueprint generates one. The bot deterministically hashes generated values that contain characters Telegram does not allow in its webhook secret header. If the variable is missing, it derives a stable secret from `TELEGRAM_BOT_TOKEN`. Telegram requests are accepted only on the bot's webhook path and with its secret-token header. `GET /health` is used by Render's health check.
+The bot runs in `getUpdates` polling mode by default. To run it behind a public HTTPS origin instead, set `TELEGRAM_BOT_MODE=webhook` and `TELEGRAM_WEBHOOK_DOMAIN=https://your-public-origin`. Set `TELEGRAM_WEBHOOK_SECRET` to a strong shared secret; if it is missing, the bot derives a stable secret from `TELEGRAM_BOT_TOKEN`. Telegram requests are accepted only on the bot's webhook path and with its secret-token header. `GET /health` answers container health checks.
 
-Do not run a polling copy of the same bot token alongside the webhook deployment. All replicas of this web service share the configured webhook URL and secret, so Telegram can deliver updates through Render without competing `getUpdates` pollers. The free Render plan may sleep while idle; use an always-on plan for production availability.
+Do not run a polling copy of the same bot token alongside a webhook deployment; Telegram delivers updates to exactly one consumer.
 
 ## Run with Docker Compose
 

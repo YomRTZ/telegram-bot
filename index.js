@@ -29,11 +29,11 @@ if (miniAppUrl.protocol !== "https:") {
 }
 const registrationProfileUrl = new URL("profile", miniAppUrl).toString();
 
-const welcomeImagePath = process.env.WELCOME_IMAGE_PATH
-  || path.resolve(process.cwd(), "assets/sure-bingo-logo.png");
+const welcomeVideoPath = process.env.WELCOME_VIDEO_PATH
+  || path.resolve(process.cwd(), "assets/Untitled video.mp4");
 
-if (!existsSync(welcomeImagePath)) {
-  throw new Error(`Welcome image not found: ${welcomeImagePath}`);
+if (!existsSync(welcomeVideoPath)) {
+  throw new Error(`Welcome video not found: ${welcomeVideoPath}`);
 }
 
 const bot = new Telegraf(TELEGRAM_BOT_TOKEN);
@@ -83,10 +83,10 @@ bot.start(async (ctx) => {
     ],
   ]);
 
-  await ctx.replyWithPhoto(
-    { source: welcomeImagePath },
+  await ctx.replyWithVideo(
+    { source: welcomeVideoPath },
     {
-      caption: "<b>BINGO</b>\nWelcome to Var Bingo! Choose an option below.",
+      caption: "<b>Sure Bingo 🎱</b>\nWelcome to Var Bingo! Choose an option below.",
       parse_mode: "HTML",
       ...keyboard,
     }
@@ -260,7 +260,15 @@ bot.catch((error) => {
   console.error("Telegram bot update failed:", error);
 });
 
-bot.launch(createBotLaunchOptions()).catch((error) => {
+let launchOptions;
+try {
+  launchOptions = createBotLaunchOptions();
+} catch (error) {
+  console.error("Telegram bot launch configuration failed:", error.message);
+  process.exit(1);
+}
+
+bot.launch(launchOptions).catch((error) => {
   console.error("Telegram bot failed to start:", error);
   process.exitCode = 1;
 });

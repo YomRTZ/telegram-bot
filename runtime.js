@@ -3,27 +3,26 @@ import { createHash, createHmac } from "node:crypto";
 export const TELEGRAM_WEBHOOK_PATH = "/telegram/webhook";
 
 export function createBotLaunchOptions(env = process.env) {
-  const mode = env.TELEGRAM_BOT_MODE || (env.RENDER_EXTERNAL_URL ? "webhook" : "polling");
+  const mode = env.TELEGRAM_BOT_MODE || "polling";
   if (mode === "polling") return undefined;
   if (mode !== "webhook") {
     throw new Error('TELEGRAM_BOT_MODE must be either "polling" or "webhook".');
   }
 
-  const publicUrl = env.TELEGRAM_WEBHOOK_DOMAIN || env.RENDER_EXTERNAL_URL;
+  const publicUrl = env.TELEGRAM_WEBHOOK_DOMAIN;
   if (!publicUrl) {
-    throw new Error("TELEGRAM_WEBHOOK_DOMAIN or RENDER_EXTERNAL_URL is required in webhook mode.");
+    throw new Error("TELEGRAM_WEBHOOK_DOMAIN is required in webhook mode.");
   }
 
   let domain;
   try {
-    const parsedUrl = new URL(publicUrl);
-    if (parsedUrl.protocol !== "https:" || parsedUrl.pathname !== "/" ||
-        parsedUrl.search || parsedUrl.hash) {
+    const parsedUrl = new URL(publicUrl.trim().replace(/\/+$/, ""));
+    if (parsedUrl.protocol !== "https:") {
       throw new Error();
     }
     domain = parsedUrl.hostname;
   } catch {
-    throw new Error("The Telegram webhook URL must be an HTTPS origin without a path.");
+    throw new Error("The Telegram webhook URL must be an HTTPS origin.");
   }
 
   const configuredSecret = env.TELEGRAM_WEBHOOK_SECRET;
