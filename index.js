@@ -86,7 +86,7 @@ bot.start(async (ctx) => {
   await ctx.replyWithVideo(
     { source: welcomeVideoPath },
     {
-      caption: "<b>Sure Bingo 🎱</b>\nWelcome to Var Bingo! Choose an option below.",
+      caption: "<b>Sure Bingo 🎱</b>\nWelcome to Sure Bingo! Choose an option below.",
       parse_mode: "HTML",
       ...keyboard,
     }
