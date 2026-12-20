@@ -1,7 +1,11 @@
+import dns from "node:dns";
 import { existsSync } from "node:fs";
+import https from "node:https";
 import path from "node:path";
 import { Telegraf, Markup } from "telegraf";
 import { createBotLaunchOptions } from "./runtime.js";
+
+dns.setDefaultResultOrder("ipv4first");
 
 const {
   TELEGRAM_BOT_TOKEN,
@@ -36,7 +40,18 @@ if (!existsSync(welcomeVideoPath)) {
   throw new Error(`Welcome video not found: ${welcomeVideoPath}`);
 }
 
-const bot = new Telegraf(TELEGRAM_BOT_TOKEN);
+const telegramAgent = new https.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 10000,
+  autoSelectFamily: true,
+  autoSelectFamilyAttemptTimeout: 3000,
+});
+
+const bot = new Telegraf(TELEGRAM_BOT_TOKEN, {
+  telegram: {
+    agent: telegramAgent,
+  },
+});
 const depositPrompts = new Map();
 const MAX_TEST_DEPOSIT = 10000;
 const DEPOSIT_PROMPT_TTL_MS = 10 * 60 * 1000;
@@ -157,7 +172,12 @@ bot.action("deposit", async (ctx) => {
     return;
   }
   if (!testDepositsEnabled()) {
-    await ctx.reply("Deposits are not enabled. No real-money payment provider is connected.");
+    await ctx.reply(
+      "To deposit Birr via CBE or Dashen Bank, open your Profile in the app, choose a phone number or account, and submit your screenshot or payment number.",
+      Markup.inlineKeyboard([
+        [Markup.button.webApp("Open Profile to Deposit", registrationProfileUrl)],
+      ])
+    );
     return;
   }
 
