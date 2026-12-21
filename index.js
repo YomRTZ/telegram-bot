@@ -23,6 +23,10 @@ if (!MINI_APP_URL) {
   throw new Error("MINI_APP_URL is required to start the Telegram bot.");
 }
 
+if (MINI_APP_URL.includes(",")) {
+  throw new Error("MINI_APP_URL must be a single HTTPS URL, not a comma-separated list.");
+}
+
 if (!INTERNAL_API_KEY) {
   throw new Error("INTERNAL_API_KEY is required for Telegram bot account operations.");
 }
